@@ -1,6 +1,7 @@
 import os
 import tempfile
 
+os.environ["AUTH_JWKS_URL"] = "http://localhost:9/keys"
 os.environ["DATABASE_URL"] = "sqlite:///" + os.path.join(tempfile.mkdtemp(), "test.db")
 from fastapi.testclient import TestClient
 
@@ -14,6 +15,7 @@ def fake_charge(order_id, amount, card_number):
 
 
 main.charge = fake_charge
+main.app.dependency_overrides[main.current_user] = lambda: main.User(username="alice")
 
 client = TestClient(app)
 
@@ -67,3 +69,10 @@ def test_declined_card():
 def test_quantity_must_be_positive():
     response = client.post("/orders", json={"product_id": 1, "quantity": -3, "card_number": "4111111111111111"})
     assert response.status_code == 422
+
+
+def test_lists_only_my_orders():
+    placed = client.post("/orders", json={"product_id": 2, "quantity": 1, "card_number": "4111111111111111"}).json()
+    mine = client.get("/orders").json()
+    assert placed in mine
+    assert all(order["customer"] == "alice" for order in mine)
