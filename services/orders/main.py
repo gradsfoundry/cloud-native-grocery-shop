@@ -3,17 +3,20 @@ import logging
 import os
 
 import httpx
-from fastapi import FastAPI, HTTPException
+import jwt
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pricing import order_total
 from prometheus_fastapi_instrumentator import Instrumentator
 from pydantic import BaseModel, Field
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 PRODUCTS_FILE = os.environ.get("PRODUCTS_FILE", "../../data/products.json")
 DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///orders.db")
 PAYMENTS_URL = os.environ.get("PAYMENTS_URL", "http://localhost:8001")
 PAYMENTS_API_KEY = os.environ.get("PAYMENTS_API_KEY", "")
+AUTH_ISSUER = os.environ.get("AUTH_ISSUER", "http://localhost:8080/realms/shop")
+AUTH_JWKS_URL = os.environ.get("AUTH_JWKS_URL", AUTH_ISSUER + "/protocol/openid-connect/certs")
 class JsonFormatter(logging.Formatter):
     """Writes each log record as one line of JSON."""
 
@@ -51,12 +54,34 @@ class Order(Base):
     quantity: Mapped[int]
     total: Mapped[int]
     status: Mapped[str]
+    customer: Mapped[str]
 
 
 engine = create_engine(DATABASE_URL)
 Base.metadata.create_all(engine)
 
 
+class User(BaseModel):
+    username: str
+
+
+keycloak_keys = jwt.PyJWKClient(AUTH_JWKS_URL)
+
+
+def current_user(authorization: str = Header(default="")):
+    """Read the token from the Authorization header, and check it."""
+    if not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="sign in first: no token")
+    token = authorization.removeprefix("Bearer ")
+    try:
+        key = keycloak_keys.get_signing_key_from_jwt(token)
+        claims = jwt.decode(token, key.key, algorithms=["RS256"], issuer=AUTH_ISSUER,
+                            options={"verify_aud": False})
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="token expired: sign in again")
+    except jwt.PyJWTError as e:
+        raise HTTPException(status_code=401, detail=f"invalid token: {e}")
+    return User(username=claims["preferred_username"])
 @app.get("/health")
 def health():
     return {"status": "ok", "service": "orders"}
@@ -86,7 +111,7 @@ class OrderRequest(BaseModel):
 
 def as_dict(order):
     return {"id": order.id, "product_id": order.product_id, "quantity": order.quantity,
-            "total": order.total, "status": order.status}
+            "total": order.total, "status": order.status, "customer": order.customer}
 
 
 def charge(order_id, amount, card_number):
@@ -103,14 +128,14 @@ def charge(order_id, amount, card_number):
         raise HTTPException(status_code=502, detail=f"payments service said {r.status_code}")
     return r.json()
 @app.post("/orders", status_code=201)
-def place_order(request: OrderRequest):
+def place_order(request: OrderRequest, user: User = Depends(current_user)):
     product = PRODUCTS.get(request.product_id)
     if product is None:
         raise HTTPException(status_code=404, detail=f"no product with id {request.product_id}")
     total = order_total(product["price"], request.quantity)
 
     with Session(engine) as db:
-        order = Order(product_id=request.product_id, quantity=request.quantity, total=total, status="new")
+        order = Order(product_id=request.product_id, quantity=request.quantity, total=total, status="new", customer=user.username)
         db.add(order)
         db.commit()
         payment = charge(order.id, total, request.card_number)
@@ -118,15 +143,21 @@ def place_order(request: OrderRequest):
         level = logging.INFO if order.status == "paid" else logging.WARNING
         logger.log(level, "order placed", extra={"fields": {
             "order_id": order.id, "product_id": request.product_id,
-            "quantity": request.quantity, "total": total, "status": order.status}})
+            "quantity": request.quantity, "total": total, "status": order.status, "customer": user.username}})
         db.commit()
         return as_dict(order)
 
 
 @app.get("/orders/{order_id}")
-def get_order(order_id: int):
+def get_order(order_id: int, user: User = Depends(current_user)):
     with Session(engine) as db:
         order = db.get(Order, order_id)
         if order is None:
             raise HTTPException(status_code=404, detail=f"no order with id {order_id}")
         return as_dict(order)
+@app.get("/orders")
+def list_orders(user: User = Depends(current_user)):
+    """The signed-in customer's own orders."""
+    with Session(engine) as db:
+        query = select(Order).where(Order.customer == user.username).order_by(Order.id)
+        return [as_dict(order) for order in db.scalars(query)]
