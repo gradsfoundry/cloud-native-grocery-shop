@@ -64,3 +64,6 @@ def test_order_for_unknown_product_is_404():
 def test_declined_card():
     response = client.post("/orders", json={"product_id": 1, "quantity": 1, "card_number": "4000000000000002"})
     assert response.json()["status"] == "payment declined"
+def test_quantity_must_be_positive():
+    response = client.post("/orders", json={"product_id": 1, "quantity": -3, "card_number": "4111111111111111"})
+    assert response.status_code == 422

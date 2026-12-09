@@ -3,7 +3,7 @@ import os
 
 import httpx
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
@@ -61,7 +61,7 @@ def get_product(product_id: int):
     return product
 class OrderRequest(BaseModel):
     product_id: int
-    quantity: int
+    quantity: int = Field(gt=0)
     card_number: str
 
 
