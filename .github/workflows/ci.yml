@@ -45,3 +45,14 @@ jobs:
           curl --fail http://localhost:8000/health
       - name: Push the image
         run: docker push "$IMAGE:${{ github.sha }}" || (sleep 30 && docker push "$IMAGE:${{ github.sha }}")
+  shop:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start orders and its database
+        run: docker compose up -d --build db orders
+      - name: Check orders answers
+        run: curl --fail --retry 15 --retry-delay 2 --retry-all-errors http://localhost:8000/health
