@@ -1,0 +1,15 @@
+# Checks every pull request with the Grads Foundry grader, and comments with the result.
+# Each pull request is one step of the engineering handbook, named by its branch.
+name: Grade
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+  actions: read
+
+jobs:
+  grade:
+    uses: gradsfoundry/grader/.github/workflows/grade.yml@v1

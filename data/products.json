@@ -1,0 +1,110 @@
+[
+  {
+    "id": 1,
+    "sku": "COF-500",
+    "name": "Ground coffee 500 g",
+    "category": "Drinks",
+    "price": 250,
+    "currency": "USD",
+    "in_stock": true
+  },
+  {
+    "id": 2,
+    "sku": "RCE-5K",
+    "name": "Long-grain rice 5 kg",
+    "category": "Pantry",
+    "price": 420,
+    "currency": "USD",
+    "in_stock": true
+  },
+  {
+    "id": 3,
+    "sku": "OIL-1L",
+    "name": "Sunflower oil 1 L",
+    "category": "Pantry",
+    "price": 180,
+    "currency": "USD",
+    "in_stock": true
+  },
+  {
+    "id": 4,
+    "sku": "PST-1K",
+    "name": "Spaghetti 1 kg",
+    "category": "Pantry",
+    "price": 165,
+    "currency": "USD",
+    "in_stock": true
+  },
+  {
+    "id": 5,
+    "sku": "SCE-500",
+    "name": "Tomato pasta sauce 500 g",
+    "category": "Pantry",
+    "price": 90,
+    "currency": "USD",
+    "in_stock": true
+  },
+  {
+    "id": 6,
+    "sku": "OLV-2L",
+    "name": "Olive oil 2 L",
+    "category": "Pantry",
+    "price": 640,
+    "currency": "USD",
+    "in_stock": true
+  },
+  {
+    "id": 7,
+    "sku": "SGR-1K",
+    "name": "Brown sugar 1 kg",
+    "category": "Baking",
+    "price": 75,
+    "currency": "USD",
+    "in_stock": true
+  },
+  {
+    "id": 8,
+    "sku": "TEA-100",
+    "name": "Green tea, 100 bags",
+    "category": "Drinks",
+    "price": 140,
+    "currency": "USD",
+    "in_stock": true
+  },
+  {
+    "id": 9,
+    "sku": "BTR-500",
+    "name": "Butter 500 g",
+    "category": "Dairy",
+    "price": 310,
+    "currency": "USD",
+    "in_stock": true
+  },
+  {
+    "id": 10,
+    "sku": "HNY-500",
+    "name": "Honey 500 g",
+    "category": "Pantry",
+    "price": 230,
+    "currency": "USD",
+    "in_stock": true
+  },
+  {
+    "id": 11,
+    "sku": "OAT-1K",
+    "name": "Rolled oats 1 kg",
+    "category": "Breakfast",
+    "price": 150,
+    "currency": "USD",
+    "in_stock": true
+  },
+  {
+    "id": 12,
+    "sku": "CHC-100",
+    "name": "Dark chocolate 100 g",
+    "category": "Snacks",
+    "price": 60,
+    "currency": "USD",
+    "in_stock": true
+  }
+]
