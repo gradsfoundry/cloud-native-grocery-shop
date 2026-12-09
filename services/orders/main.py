@@ -5,6 +5,7 @@ import os
 import httpx
 from fastapi import FastAPI, HTTPException
 from pricing import order_total
+from prometheus_fastapi_instrumentator import Instrumentator
 from pydantic import BaseModel, Field
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
@@ -30,6 +31,7 @@ logger.addHandler(handler)
 logger.setLevel(os.environ.get("LOG_LEVEL", "INFO"))
 
 app = FastAPI(title="Orders service")
+Instrumentator().instrument(app).expose(app)
 
 
 def load_products():

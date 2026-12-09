@@ -32,5 +32,11 @@ services:
       interval: 2s
       retries: 15
 
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
 volumes:
   db-data:
