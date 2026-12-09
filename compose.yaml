@@ -7,7 +7,8 @@ services:
       PRODUCTS_FILE: /data/products.json
       DATABASE_URL: postgresql+psycopg://shop:${POSTGRES_PASSWORD}@db:5432/shop
       PAYMENTS_URL: http://payments:8001
-      PAYMENTS_API_KEY: ${PAYMENTS_API_KEY}
+      ORDERS_CLIENT_SECRET: ${ORDERS_CLIENT_SECRET}
+      TOKEN_URL: http://keycloak:8080/realms/shop/protocol/openid-connect/token
       AUTH_ISSUER: http://localhost:8080/realms/shop
       AUTH_JWKS_URL: http://keycloak:8080/realms/shop/protocol/openid-connect/certs
     volumes:
@@ -21,7 +22,8 @@ services:
   payments:
     build: services/payments
     environment:
-      PAYMENTS_API_KEY: ${PAYMENTS_API_KEY}
+      AUTH_ISSUER: http://localhost:8080/realms/shop
+      AUTH_JWKS_URL: http://keycloak:8080/realms/shop/protocol/openid-connect/certs
 
   db:
     image: postgres:19
@@ -71,6 +73,7 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
       KC_HOSTNAME: http://localhost:8080
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      ORDERS_CLIENT_SECRET: ${ORDERS_CLIENT_SECRET}
     volumes:
       - ./keycloak:/opt/keycloak/data/import
   web:

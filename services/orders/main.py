@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import time
 
 import httpx
 import jwt
@@ -15,7 +16,8 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 PRODUCTS_FILE = os.environ.get("PRODUCTS_FILE", "../../data/products.json")
 DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///orders.db")
 PAYMENTS_URL = os.environ.get("PAYMENTS_URL", "http://localhost:8001")
-PAYMENTS_API_KEY = os.environ.get("PAYMENTS_API_KEY", "")
+ORDERS_CLIENT_SECRET = os.environ.get("ORDERS_CLIENT_SECRET", "")
+TOKEN_URL = os.environ.get("TOKEN_URL", "http://localhost:8080/realms/shop/protocol/openid-connect/token")
 AUTH_ISSUER = os.environ.get("AUTH_ISSUER", "http://localhost:8080/realms/shop")
 AUTH_JWKS_URL = os.environ.get("AUTH_JWKS_URL", AUTH_ISSUER + "/protocol/openid-connect/certs")
 class JsonFormatter(logging.Formatter):
@@ -117,11 +119,28 @@ def as_dict(order):
             "total": order.total, "status": order.status, "customer": order.customer}
 
 
+service_token_cache = {"value": "", "expires": 0.0}
+
+
+def service_token():
+    """A short-lived token for calling payments, from Keycloak. Reused until it is about to expire."""
+    if time.time() > service_token_cache["expires"] - 30:
+        try:
+            r = httpx.post(TOKEN_URL, timeout=5, data={
+                "grant_type": "client_credentials", "client_id": "orders", "client_secret": ORDERS_CLIENT_SECRET})
+            r.raise_for_status()
+        except httpx.HTTPError as e:
+            logger.error("no token for payments", extra={"fields": {"url": TOKEN_URL, "error": str(e)}})
+            raise HTTPException(status_code=502, detail="could not get a token to call payments")
+        answer = r.json()
+        service_token_cache["value"] = answer["access_token"]
+        service_token_cache["expires"] = time.time() + answer["expires_in"]
+    return service_token_cache["value"]
 def charge(order_id, amount, card_number):
     """Ask the payments service to charge the customer."""
     try:
         r = httpx.post(f"{PAYMENTS_URL}/payments", timeout=5,
-                       headers={"X-API-Key": PAYMENTS_API_KEY},
+                       headers={"Authorization": f"Bearer {service_token()}"},
                        json={"order_id": order_id, "amount": amount, "card_number": card_number})
     except httpx.HTTPError as e:
         logger.error("payments unreachable", extra={"fields": {"url": PAYMENTS_URL, "error": str(e)}})

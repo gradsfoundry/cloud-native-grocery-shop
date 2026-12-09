@@ -13,6 +13,26 @@
   },
   "clients": [
     {
+      "clientId": "orders",
+      "name": "The orders service",
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "secret": "${ORDERS_CLIENT_SECRET}",
+      "protocolMappers": [
+        {
+          "name": "for payments",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "payments",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
       "clientId": "shop-app",
       "name": "The shop's website and mobile app",
       "publicClient": true,
