@@ -5,6 +5,7 @@ import os
 import httpx
 import jwt
 from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pricing import order_total
 from prometheus_fastapi_instrumentator import Instrumentator
 from pydantic import BaseModel, Field
@@ -34,6 +35,8 @@ logger.addHandler(handler)
 logger.setLevel(os.environ.get("LOG_LEVEL", "INFO"))
 
 app = FastAPI(title="Orders service")
+WEB_ORIGIN = os.environ.get("WEB_ORIGIN", "http://localhost:3000")
+app.add_middleware(CORSMiddleware, allow_origins=[WEB_ORIGIN], allow_methods=["*"], allow_headers=["*"])
 Instrumentator().instrument(app).expose(app)
 
 
