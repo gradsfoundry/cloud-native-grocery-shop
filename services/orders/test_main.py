@@ -76,3 +76,12 @@ def test_lists_only_my_orders():
     mine = client.get("/orders").json()
     assert placed in mine
     assert all(order["customer"] == "alice" for order in mine)
+def test_customers_cannot_see_each_others_orders():
+    main.app.dependency_overrides[main.current_user] = lambda: main.User(username="alice")
+    order = client.post("/orders", json={"product_id": 1, "quantity": 1, "card_number": "4111111111111111"}).json()
+
+    main.app.dependency_overrides[main.current_user] = lambda: main.User(username="bob")
+    response = client.get(f"/orders/{order['id']}")
+    assert response.status_code == 404
+
+    main.app.dependency_overrides[main.current_user] = lambda: main.User(username="alice")
