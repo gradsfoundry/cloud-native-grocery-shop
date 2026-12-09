@@ -73,5 +73,9 @@ services:
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
     volumes:
       - ./keycloak:/opt/keycloak/data/import
+  web:
+    build: services/web
+    ports:
+      - "3000:80"
 volumes:
   db-data:
