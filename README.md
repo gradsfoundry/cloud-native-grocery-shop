@@ -1,4 +1,5 @@
 # Grocery shop
+![CI](https://github.com/gradsfoundry/cloud-native-grocery-shop/actions/workflows/ci.yml/badge.svg)
 
 The backend of an online grocery shop. Customers browse products, place orders and pay for them.
 
@@ -25,3 +26,4 @@ Demo Grad, with [Grads Foundry](https://gradsfoundry.io)
 - Git and GitHub
 - Python and FastAPI
 - Docker and PostgreSQL
+- GitHub Actions
