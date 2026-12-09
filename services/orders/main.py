@@ -1,6 +1,7 @@
 import json
 import os
 
+import httpx
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import create_engine
@@ -8,6 +9,8 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 PRODUCTS_FILE = os.environ.get("PRODUCTS_FILE", "../../data/products.json")
 DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///orders.db")
+PAYMENTS_URL = os.environ.get("PAYMENTS_URL", "http://localhost:8001")
+PAYMENTS_API_KEY = os.environ.get("PAYMENTS_API_KEY", "")
 
 app = FastAPI(title="Orders service")
 
@@ -59,6 +62,7 @@ def get_product(product_id: int):
 class OrderRequest(BaseModel):
     product_id: int
     quantity: int
+    card_number: str
 
 
 def as_dict(order):
@@ -66,6 +70,19 @@ def as_dict(order):
             "total": order.total, "status": order.status}
 
 
+def charge(order_id, amount, card_number):
+    """Ask the payments service to charge the customer."""
+    try:
+        r = httpx.post(f"{PAYMENTS_URL}/payments", timeout=5,
+                       headers={"X-API-Key": PAYMENTS_API_KEY},
+                       json={"order_id": order_id, "amount": amount, "card_number": card_number})
+    except httpx.HTTPError as e:
+        print(f"orders: could not reach payments at {PAYMENTS_URL}: {e}")
+        raise HTTPException(status_code=502, detail="payments service unreachable")
+    if r.status_code != 200:
+        print(f"orders: payments said {r.status_code}: {r.text}")
+        raise HTTPException(status_code=502, detail=f"payments service said {r.status_code}")
+    return r.json()
 @app.post("/orders", status_code=201)
 def place_order(request: OrderRequest):
     product = PRODUCTS.get(request.product_id)
@@ -76,6 +93,9 @@ def place_order(request: OrderRequest):
     with Session(engine) as db:
         order = Order(product_id=request.product_id, quantity=request.quantity, total=total, status="new")
         db.add(order)
+        db.commit()
+        payment = charge(order.id, total, request.card_number)
+        order.status = "paid" if payment["status"] == "approved" else "payment declined"
         db.commit()
         return as_dict(order)
 
