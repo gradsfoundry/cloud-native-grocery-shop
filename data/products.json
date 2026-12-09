@@ -106,5 +106,14 @@
     "price": 60,
     "currency": "USD",
     "in_stock": true
+  },
+  {
+    "id": 13,
+    "sku": "WTR-1L",
+    "name": "Sparkling water 1 L",
+    "category": "Drinks",
+    "price": 110,
+    "currency": "USD",
+    "in_stock": true
   }
 ]
