@@ -1,0 +1,7 @@
+# Secrets: never commit them
+.env
+
+# Python: installed packages and generated files
+.venv/
+__pycache__/
+*.db
