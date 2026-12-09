@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 
 import httpx
@@ -12,6 +13,21 @@ PRODUCTS_FILE = os.environ.get("PRODUCTS_FILE", "../../data/products.json")
 DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///orders.db")
 PAYMENTS_URL = os.environ.get("PAYMENTS_URL", "http://localhost:8001")
 PAYMENTS_API_KEY = os.environ.get("PAYMENTS_API_KEY", "")
+class JsonFormatter(logging.Formatter):
+    """Writes each log record as one line of JSON."""
+
+    def format(self, record):
+        entry = {"time": self.formatTime(record), "level": record.levelname,
+                 "logger": record.name, "message": record.getMessage()}
+        entry.update(getattr(record, "fields", {}))
+        return json.dumps(entry)
+
+
+handler = logging.StreamHandler()
+handler.setFormatter(JsonFormatter())
+logger = logging.getLogger("orders")
+logger.addHandler(handler)
+logger.setLevel(os.environ.get("LOG_LEVEL", "INFO"))
 
 app = FastAPI(title="Orders service")
 
@@ -78,10 +94,10 @@ def charge(order_id, amount, card_number):
                        headers={"X-API-Key": PAYMENTS_API_KEY},
                        json={"order_id": order_id, "amount": amount, "card_number": card_number})
     except httpx.HTTPError as e:
-        print(f"orders: could not reach payments at {PAYMENTS_URL}: {e}")
+        logger.error("payments unreachable", extra={"fields": {"url": PAYMENTS_URL, "error": str(e)}})
         raise HTTPException(status_code=502, detail="payments service unreachable")
     if r.status_code != 200:
-        print(f"orders: payments said {r.status_code}: {r.text}")
+        logger.error("payments error", extra={"fields": {"status": r.status_code, "answer": r.text}})
         raise HTTPException(status_code=502, detail=f"payments service said {r.status_code}")
     return r.json()
 @app.post("/orders", status_code=201)
@@ -97,6 +113,10 @@ def place_order(request: OrderRequest):
         db.commit()
         payment = charge(order.id, total, request.card_number)
         order.status = "paid" if payment["status"] == "approved" else "payment declined"
+        level = logging.INFO if order.status == "paid" else logging.WARNING
+        logger.log(level, "order placed", extra={"fields": {
+            "order_id": order.id, "product_id": request.product_id,
+            "quantity": request.quantity, "total": total, "status": order.status}})
         db.commit()
         return as_dict(order)
 
