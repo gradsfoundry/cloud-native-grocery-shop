@@ -37,5 +37,11 @@ jobs:
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - name: Build the image
         run: docker build -t "$IMAGE:${{ github.sha }}" --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" services/${{ matrix.service }}
+      - name: Smoke test the image
+        if: matrix.service == 'orders'
+        run: |
+          docker run -d --name smoke -p 8000:8000 -e PRODUCTS_FILE=/data/products.json -v "$PWD/data:/data" "$IMAGE:${{ github.sha }}"
+          sleep 5
+          curl --fail http://localhost:8000/health
       - name: Push the image
         run: docker push "$IMAGE:${{ github.sha }}" || (sleep 30 && docker push "$IMAGE:${{ github.sha }}")

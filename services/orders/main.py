@@ -3,6 +3,7 @@ import os
 
 import httpx
 from fastapi import FastAPI, HTTPException
+from pricing import order_total
 from pydantic import BaseModel, Field
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
@@ -88,7 +89,7 @@ def place_order(request: OrderRequest):
     product = PRODUCTS.get(request.product_id)
     if product is None:
         raise HTTPException(status_code=404, detail=f"no product with id {request.product_id}")
-    total = product["price"] * request.quantity
+    total = order_total(product["price"], request.quantity)
 
     with Session(engine) as db:
         order = Order(product_id=request.product_id, quantity=request.quantity, total=total, status="new")

@@ -3,7 +3,7 @@ WORKDIR /app
 RUN pip3 install uv
 COPY pyproject.toml uv.lock ./
 RUN uv sync --no-dev --locked
-COPY main.py ./
+COPY *.py ./
 ENV PYTHONUNBUFFERED=1
 EXPOSE 8000
 CMD ["uv", "run", "--no-dev", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
