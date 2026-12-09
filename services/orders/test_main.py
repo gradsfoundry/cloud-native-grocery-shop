@@ -1,3 +1,7 @@
+import os
+import tempfile
+
+os.environ["DATABASE_URL"] = "sqlite:///" + os.path.join(tempfile.mkdtemp(), "test.db")
 from fastapi.testclient import TestClient
 
 from main import app
@@ -32,3 +36,16 @@ def test_gets_one_product():
 
 def test_unknown_product_is_404():
     assert client.get("/products/99").status_code == 404
+
+
+def test_places_and_finds_an_order():
+    response = client.post("/orders", json={"product_id": 1, "quantity": 2})
+    assert response.status_code == 201
+    order = response.json()
+    assert order["total"] == 500
+    assert client.get(f"/orders/{order['id']}").json() == order
+
+
+def test_order_for_unknown_product_is_404():
+    response = client.post("/orders", json={"product_id": 99, "quantity": 1})
+    assert response.status_code == 404
