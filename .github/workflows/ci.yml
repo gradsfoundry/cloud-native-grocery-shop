@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   test:
@@ -21,7 +22,7 @@ jobs:
       - run: uv run pytest
   images:
     needs: test
-    if: github.event_name == 'push'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -56,3 +57,34 @@ jobs:
         run: docker compose up -d --build db orders
       - name: Check orders answers
         run: curl --fail --retry 15 --retry-delay 2 --retry-all-errors http://localhost:8000/health
+  deploy:
+    needs: images
+    if: github.event_name != 'pull_request' && vars.AWS_DEPLOY_ROLE != ''
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Sign in to AWS, with GitHub's short-lived token
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
+          aws-region: ap-southeast-2
+      - name: Deploy on both servers
+        run: |
+          id=$(aws ssm send-command \
+            --document-name AWS-RunShellScript \
+            --targets Key=tag:Project,Values=shop \
+            --parameters 'commands=["cd /opt/shop && git fetch --quiet origin && git checkout --quiet --force ${{ github.sha }} && bash deploy/deploy.sh ${{ github.sha }}"]' \
+            --query Command.CommandId --output text)
+          echo "Deploy command: $id"
+          for i in $(seq 1 60); do
+            sleep 10
+            statuses=$(aws ssm list-command-invocations --command-id "$id" --query "CommandInvocations[].Status" --output text)
+            echo "Servers: $statuses"
+            case "$statuses" in ""|*Pending*|*InProgress*|*Delayed*) continue ;; esac
+            break
+          done
+          aws ssm list-command-invocations --command-id "$id" --details \
+            --query "CommandInvocations[].[InstanceName,Status,CommandPlugins[0].Output]" --output text
+          test "$(echo $statuses | tr ' ' '\n' | sort -u)" = "Success"

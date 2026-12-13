@@ -1,0 +1,11 @@
+# The payments server on AWS: payments alone.
+name: payments
+services:
+  payments:
+    image: ghcr.io/${GITHUB_REPOSITORY}/payments:${IMAGE_TAG}
+    ports:
+      - "8001:8001"   # for orders, on the shop server. The firewall lets only the shop server in.
+    environment:
+      AUTH_ISSUER: ${SHOP_URL}/realms/shop
+      AUTH_JWKS_URL: http://${SHOP_IP}:8080/realms/shop/protocol/openid-connect/certs
+    restart: unless-stopped
