@@ -1,0 +1,32 @@
+# Week 6's alert, as a file, so it is there on every new server.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: shop
+    folder: Shop
+    interval: 10s
+    rules:
+      - uid: orders-are-failing
+        title: Orders are failing
+        condition: C
+        for: 30s
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: sum(rate(http_requests_total{handler="/orders",status="5xx"}[1m])) or vector(0)
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]

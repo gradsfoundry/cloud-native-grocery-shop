@@ -1,0 +1,8 @@
+# Loads the shop dashboard from a file, so it is there on every new server.
+apiVersion: 1
+providers:
+  - name: shop
+    folder: Shop
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards
