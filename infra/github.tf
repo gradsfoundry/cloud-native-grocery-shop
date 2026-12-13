@@ -1,4 +1,15 @@
 # Lets your pipeline deploy, with short-lived credentials and no stored AWS key.
+
+# Your account's and your repo's numbers on GitHub. The pipeline's token names them.
+data "http" "repo" {
+  url = "https://api.github.com/repos/${var.repository}"
+}
+
+locals {
+  repo         = jsondecode(data.http.repo.response_body)
+  main_subject = "repo:${local.repo.owner.login}@${local.repo.owner.id}/${local.repo.name}@${local.repo.id}:ref:refs/heads/main"
+}
+
 resource "aws_iam_openid_connect_provider" "github" {
   url            = "https://token.actions.githubusercontent.com"
   client_id_list = ["sts.amazonaws.com"]
@@ -15,7 +26,7 @@ resource "aws_iam_role" "deploy" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = "repo:${var.repository}:ref:refs/heads/main"
+          "token.actions.githubusercontent.com:sub" = local.main_subject
         }
       }
     }]
