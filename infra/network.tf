@@ -68,11 +68,12 @@ resource "aws_vpc_security_group_ingress_rule" "shop_keys_from_payments" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "payments_from_shop" {
-  security_group_id            = aws_security_group.payments.id
-  description                  = "Payments, only for orders on the shop server"
-  ip_protocol                  = "tcp"
-  from_port                    = 8001
-  to_port                      = 8001
+  security_group_id = aws_security_group.payments.id
+  description       = "Payments, only for orders on the shop server"
+  ip_protocol       = "tcp"
+  from_port         = 8001
+  to_port           = 8001
+  # Allow the shop group, not an address range: it stays right when servers are replaced and get new addresses.
   referenced_security_group_id = aws_security_group.shop.id
 }
 
